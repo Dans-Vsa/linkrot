@@ -1,4 +1,4 @@
-"""Check local links (files and heading anchors) in Markdown files."""
+"""Check the links in Markdown files."""
 import os
 import re
 from pathlib import Path
@@ -6,11 +6,13 @@ from typing import Iterable, Iterator, NamedTuple
 from urllib.parse import unquote
 
 from .parser import anchors, links
+from .web import check_urls
 
 MARKDOWN = {".md", ".markdown"}
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 # two or more characters before ":" so a Windows drive letter is not read as a URL scheme
 SCHEME = re.compile(r"^(?:[a-z][a-z0-9+.\-]+:|//)", re.I)
+WEB = re.compile(r"^(?:https?:)?//", re.I)
 
 
 class Problem(NamedTuple):
@@ -48,9 +50,14 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
-def check_file(file: Path, root: Path, cache: dict[str, set[str]]) -> Iterator[Problem]:
+def check_file(
+    file: Path, root: Path, cache: dict[str, set[str]], remote: list[tuple[Path, int, str]]
+) -> Iterator[Problem]:
+    """Yield broken local links; collect web links into `remote` for later."""
     for line, target in links(_read(file)):
         if SCHEME.match(target):
+            if WEB.match(target):
+                remote.append((file, line, target))
             continue
         raw_path, _, fragment = target.partition("#")
         raw_path = unquote(raw_path.split("?")[0])
@@ -72,6 +79,16 @@ def check_file(file: Path, root: Path, cache: dict[str, set[str]]) -> Iterator[P
             yield Problem(file, line, target, "anchor not found")
 
 
-def check(files: Iterable[Path], root: Path) -> list[Problem]:
+def check(files: Iterable[Path], root: Path, external: bool = False, timeout: float = 10.0) -> list[Problem]:
+    files = list(files)
     cache: dict[str, set[str]] = {}
-    return [problem for file in files for problem in check_file(file, root, cache)]
+    remote: list[tuple[Path, int, str]] = []
+    problems = [problem for file in files for problem in check_file(file, root, cache, remote)]
+    if external:
+        # the fragment is never sent to the server, so drop it to check each page once
+        urls = [("https:" + t if t.startswith("//") else t).split("#")[0] for _, _, t in remote]
+        results = check_urls(urls, timeout)
+        problems += [Problem(*link, results[url]) for link, url in zip(remote, urls) if results[url]]
+        order = {file: index for index, file in enumerate(files)}
+        problems.sort(key=lambda p: (order[p.file], p.line))
+    return problems
