@@ -10,7 +10,8 @@ A small command-line tool that finds broken links in Markdown files, so a rename
 - [x] Ignores code blocks, inline code and HTML comments
 - [x] Exit code `1` when something is broken (ready for scripts and CI)
 - [x] External `http(s)` URL checking with `--external`: parallel, each URL requested once, retries on timeouts and server errors
-- [ ] Ignore patterns and machine-readable output
+- [x] Ignore patterns with `--ignore`
+- [x] `text`, `json` and GitHub Actions annotation output with `--format`
 - [ ] CI and v1.0.0 release
 
 ## Tech stack
@@ -46,9 +47,38 @@ README.md:30: anchor not found: #instalation
 | `--root DIR` | Base folder for links starting with `/` (default: current folder) |
 | `--external` | Also check `http(s)` URLs (off by default, because it uses the network) |
 | `--timeout SECONDS` | Time limit per request (default: 10) |
+| `--ignore PATTERN` | Skip link targets matching a glob, repeatable |
+| `--format FORMAT` | `text` (default), `json` or `github` |
 | `--version` | Print the version |
 
 Folders named `.git`, `node_modules`, `.venv`, `venv` and `__pycache__` are skipped.
+
+### Ignoring links
+
+`--ignore` is matched against the link exactly as written in the file, anchor included. It is case-sensitive, `*` matches any characters (also `/`), and `[...]` is a character class.
+
+```bash
+python -m linkrot docs --ignore "drafts/*" --ignore "https://localhost*" --external
+```
+
+### Output formats
+
+`--format json` prints one object, with the same exit code as the text output:
+
+```json
+{
+  "files_checked": 1,
+  "broken": [
+    {"file": "README.md", "line": 3, "target": "setup.md", "reason": "file not found"}
+  ]
+}
+```
+
+`--format github` prints `::error` lines, which GitHub Actions turns into annotations on the file and line. Run it from the repository root so the paths match:
+
+```text
+::error file=README.md,line=3::file not found: setup.md
+```
 
 ### How external URLs are judged
 
@@ -71,6 +101,7 @@ linkrot/
   parser.py     links and anchors from Markdown text
   checker.py    resolve links against the file system
   web.py        check external URLs
+  report.py     text, JSON and GitHub output
   __main__.py   command-line interface
 tests/          unit tests
 ```
