@@ -4,6 +4,7 @@ from pathlib import Path
 
 from . import __version__
 from .checker import check, markdown_files
+from .report import FORMATS
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
         "--ignore", action="append", default=[], metavar="PATTERN",
         help="skip link targets matching this glob (repeatable)",
     )
+    parser.add_argument("--format", choices=FORMATS, default="text", help="output format (default: text)")
     parser.add_argument("--version", action="version", version=f"linkrot {__version__}")
     args = parser.parse_args(argv)
 
@@ -30,9 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     # a piped Windows console is not UTF-8; never crash on a non-ASCII link
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
-    for p in problems:
-        print(f"{p.file.as_posix()}:{p.line}: {p.reason}: {p.target}")
-    print(f"{len(files)} file(s) checked, {len(problems)} broken link(s)")
+    print(FORMATS[args.format](problems, len(files)))
     return 1 if problems else 0
 
 
