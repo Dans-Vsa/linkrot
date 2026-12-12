@@ -1,8 +1,9 @@
 """Check the links in Markdown files."""
 import os
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Iterable, Iterator, NamedTuple
+from typing import Iterable, Iterator, NamedTuple, Sequence
 from urllib.parse import unquote
 
 from .parser import anchors, links
@@ -51,10 +52,16 @@ def _read(path: Path) -> str:
 
 
 def check_file(
-    file: Path, root: Path, cache: dict[str, set[str]], remote: list[tuple[Path, int, str]]
+    file: Path,
+    root: Path,
+    cache: dict[str, set[str]],
+    remote: list[tuple[Path, int, str]],
+    ignore: Sequence[str] = (),
 ) -> Iterator[Problem]:
     """Yield broken local links; collect web links into `remote` for later."""
     for line, target in links(_read(file)):
+        if any(fnmatchcase(target, pattern) for pattern in ignore):
+            continue
         if SCHEME.match(target):
             if WEB.match(target):
                 remote.append((file, line, target))
@@ -79,11 +86,13 @@ def check_file(
             yield Problem(file, line, target, "anchor not found")
 
 
-def check(files: Iterable[Path], root: Path, external: bool = False, timeout: float = 10.0) -> list[Problem]:
+def check(
+    files: Iterable[Path], root: Path, external: bool = False, timeout: float = 10.0, ignore: Sequence[str] = ()
+) -> list[Problem]:
     files = list(files)
     cache: dict[str, set[str]] = {}
     remote: list[tuple[Path, int, str]] = []
-    problems = [problem for file in files for problem in check_file(file, root, cache, remote)]
+    problems = [problem for file in files for problem in check_file(file, root, cache, remote, ignore)]
     if external:
         # the fragment is never sent to the server, so drop it to check each page once
         urls = [("https:" + t if t.startswith("//") else t).split("#")[0] for _, _, t in remote]
