@@ -28,6 +28,9 @@ class AnchorsTest(unittest.TestCase):
         self.assertEqual(slug("`npm run` [docs](x.md)"), "npm-run-docs")
         self.assertEqual(slug("A & B"), "a--b")
 
+    def test_slug_keeps_angle_brackets_inside_code(self):
+        self.assertEqual(slug("Using `<T>` in <b>`List<str>`</b>"), "using-t-in-liststr")
+
     def test_duplicates_setext_and_html_ids(self):
         text = '# Setup\n## Setup ##\nTitle Two\n---\n<a name="custom"></a>\n```\n# not a heading\n```'
         self.assertEqual(anchors(text), {"setup", "setup-1", "title-two", "custom"})
