@@ -1,5 +1,7 @@
 # linkrot
 
+[![CI](https://github.com/Dans-Vsa/linkrot/actions/workflows/ci.yml/badge.svg)](https://github.com/Dans-Vsa/linkrot/actions/workflows/ci.yml)
+
 A small command-line tool that finds broken links in Markdown files, so a renamed file or heading does not silently break your docs. It uses only the Python standard library.
 
 ## Features
@@ -12,7 +14,7 @@ A small command-line tool that finds broken links in Markdown files, so a rename
 - [x] External `http(s)` URL checking with `--external`: parallel, each URL requested once, retries on timeouts and server errors
 - [x] Ignore patterns with `--ignore`
 - [x] `text`, `json` and GitHub Actions annotation output with `--format`
-- [ ] CI and v1.0.0 release
+- [x] CI on Linux and Windows (Python 3.10 and 3.13), v1.0.0 release
 
 ## Tech stack
 
@@ -88,6 +90,19 @@ python -m linkrot docs --ignore "drafts/*" --ignore "https://localhost*" --exter
 - Anchors on external pages (`https://...#section`) are not verified.
 - `--external` sends requests to every URL in the scanned files, so think twice before running it on files you do not trust.
 
+## Use in GitHub Actions
+
+Add these steps to a workflow to annotate broken links on pull requests:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: actions/setup-python@v7
+  with:
+    python-version: "3.13"
+- run: pip install git+https://github.com/Dans-Vsa/linkrot@v1.0.0
+- run: linkrot . --format github
+```
+
 ## Run the tests
 
 ```bash
@@ -104,6 +119,8 @@ linkrot/
   report.py     text, JSON and GitHub output
   __main__.py   command-line interface
 tests/          unit tests
+.github/        CI workflow
+CHANGELOG.md    release notes
 ```
 
 ## License
