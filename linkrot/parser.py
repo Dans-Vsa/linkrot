@@ -10,6 +10,8 @@ INLINE = re.compile(r"\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:\"[^\"]
 REFERENCE = re.compile(r"^ {0,3}\[[^\]^][^\]]*\]:\s*(<[^>]*>|\S+)")
 HTML_ATTR = re.compile(r"<(?:a|img)\b[^>]*?\b(?:href|src)=[\"']([^\"']+)[\"']", re.I)
 HTML_ID = re.compile(r"<[a-z][^>]*?\b(?:id|name)=[\"']([^\"']+)[\"']", re.I)
+# a code span (text kept) or an HTML tag (dropped), whichever starts first
+CODE_OR_TAG = re.compile(r"(`+)(.+?)\1|<[^>]+>")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$")
 
 
@@ -46,7 +48,7 @@ def links(text: str) -> list[Link]:
 def slug(heading: str) -> str:
     """GitHub's heading-to-anchor rule."""
     heading = re.sub(r"!?\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])", r"\1", heading)
-    heading = re.sub(r"<[^>]+>", "", heading)
+    heading = CODE_OR_TAG.sub(lambda m: m.group(2) or "", heading)
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
